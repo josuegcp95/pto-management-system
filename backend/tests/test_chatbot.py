@@ -8,11 +8,15 @@ from pydantic import SecretStr
 
 from app.auth import get_current_user
 from app.chatbot import (
+    NOT_COVERED,
+    NOT_SPECIFIED,
     MockProvider,
+    build_answer_format,
     build_system_prompt,
     get_chat_provider,
     load_policy,
     parse_reply,
+    policy_sections,
 )
 from app.config import get_settings
 from app.database import get_db
@@ -80,6 +84,7 @@ def test_system_prompt_includes_policy_and_rules():
 def test_chat_returns_answer_in_spec_format(use_provider):
     provider = FakeProvider(json.dumps({
         "answer": "Submit requests at least 7 calendar days before the start date.",
+        "section": "Section 6 – Advance Notice",
         "requires_human_review": False,
     }))
     client = use_provider(provider)
@@ -90,12 +95,13 @@ def test_chat_returns_answer_in_spec_format(use_provider):
     assert response.json() == {
         "response": "Submit requests at least 7 calendar days before the start date.",
         "source": "pto_policy_markdown",
+        "section": "Section 6 – Advance Notice",
         "requires_human_review": False,
     }
 
 
 def test_question_is_sent_to_provider_with_policy_prompt(use_provider):
-    provider = FakeProvider(json.dumps({"answer": "Yes.", "requires_human_review": False}))
+    provider = FakeProvider(json.dumps({"answer": "Yes.", "section": "Section 4 – Company Holidays", "requires_human_review": False}))
     client = use_provider(provider)
 
     ask(client, "  Is Thanksgiving a holiday?  ")
@@ -108,6 +114,7 @@ def test_question_is_sent_to_provider_with_policy_prompt(use_provider):
 def test_unanswerable_question_is_marked_for_human_review(use_provider):
     provider = FakeProvider(json.dumps({
         "answer": "The PTO policy doesn't cover sick leave. Please contact Human Resources.",
+        "section": "Section 9 – Leave Not Covered by This Policy",
         "requires_human_review": True,
     }))
     client = use_provider(provider)
@@ -125,6 +132,7 @@ def test_mock_provider_returns_valid_answer(use_provider):
 
     assert response.status_code == 200
     assert "120 hours" in response.json()["response"]
+    assert response.json()["section"] in policy_sections()
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +158,7 @@ def test_message_over_2000_characters_returns_422(use_provider):
 
 
 def test_message_of_exactly_2000_characters_is_allowed(use_provider):
-    provider = FakeProvider(json.dumps({"answer": "OK.", "requires_human_review": False}))
+    provider = FakeProvider(json.dumps({"answer": "OK.", "section": "Section 1 – Eligibility", "requires_human_review": False}))
     client = use_provider(provider)
 
     response = ask(client, "a" * 2000)
@@ -186,6 +194,62 @@ def test_non_json_reply_is_returned_but_marked_for_review():
     result = parse_reply("Employees get 120 hours per year.")
 
     assert result.response == "Employees get 120 hours per year."
+    assert result.section == NOT_SPECIFIED
+    assert result.requires_human_review is True
+
+
+# ---------------------------------------------------------------------------
+# Policy section ("Source" line)
+# ---------------------------------------------------------------------------
+
+
+def test_policy_sections_come_from_policy_headings():
+    sections = policy_sections()
+
+    assert len(sections) == 11
+    assert sections[1] == "Section 2 – Annual Allowance"
+    assert sections[7] == "Section 8 – Carryover and Expiration"
+
+
+def test_answer_format_requires_a_real_section():
+    schema = build_answer_format()["schema"]
+
+    assert "section" in schema["required"]
+    assert schema["properties"]["section"]["enum"] == [*policy_sections(), NOT_COVERED]
+
+
+def test_valid_section_is_returned_as_is():
+    result = parse_reply(json.dumps({
+        "answer": "Up to 40 unused hours carry over.",
+        "section": "Section 8 – Carryover and Expiration",
+        "requires_human_review": False,
+    }))
+
+    assert result.section == "Section 8 – Carryover and Expiration"
+    assert result.requires_human_review is False
+
+
+def test_not_covered_answer_always_requires_review():
+    # Even if the model says no review is needed, our code requires it.
+    result = parse_reply(json.dumps({
+        "answer": "I can't advise on that.",
+        "section": NOT_COVERED,
+        "requires_human_review": False,
+    }))
+
+    assert result.section == NOT_COVERED
+    assert result.requires_human_review is True
+
+
+@pytest.mark.parametrize("section", ["Section 99 – Made Up", "", None])
+def test_unknown_or_missing_section_requires_review(section):
+    reply = {"answer": "You get 120 hours.", "requires_human_review": False}
+    if section is not None:
+        reply["section"] = section
+
+    result = parse_reply(json.dumps(reply))
+
+    assert result.section == NOT_SPECIFIED
     assert result.requires_human_review is True
 
 
