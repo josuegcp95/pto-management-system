@@ -118,14 +118,17 @@ export async function mockLogin(
   };
 }
 
+// Replace mockGetPTOBalance() with mutable balance state + getter:
+let mockBalance: PTOBalance = {
+  employee_id: 215,
+  total_hours: 120,
+  used_hours: 40,
+  pending_hours: 24, // matches Alex Morgan's pending 24h request (#1042)
+  available_hours: 56,
+};
+
 export async function mockGetPTOBalance(): Promise<PTOBalance> {
-  return {
-    employee_id: 215,
-    total_hours: 120,
-    used_hours: 40,
-    pending_hours: 16,
-    available_hours: 64,
-  };
+  return { ...mockBalance };
 }
 
 export async function mockCreatePTORequest(
@@ -208,6 +211,33 @@ export async function mockReviewPTORequest(
     reviewed_by: 310,
     reviewed_at: new Date().toISOString(),
   };
+}
+
+export async function mockCancelPTORequest(
+  requestId: number
+): Promise<void> {
+  const request = requests.find((r) => r.request_id === requestId);
+
+  if (!request) {
+    throw new Error("PTO request not found.");
+  }
+
+  if (request.employee_id !== mockUser.employee_id) {
+    throw new Error("You can only cancel your own PTO requests.");
+  }
+
+  if (request.status !== "pending") {
+    throw new Error("Only pending PTO requests can be cancelled.");
+  }
+
+  requests = requests.filter((r) => r.request_id !== requestId);
+
+  mockBalance = {
+    ...mockBalance,
+    pending_hours: Math.max(0, mockBalance.pending_hours - request.hours),
+  };
+  mockBalance.available_hours =
+    mockBalance.total_hours - mockBalance.used_hours - mockBalance.pending_hours;
 }
 
 export async function mockSendAIMessage(

@@ -6,6 +6,7 @@ import {
   mockGetPTORequests,
   mockGetPTORequest,
   mockReviewPTORequest,
+  mockCancelPTORequest,
   mockSendAIMessage,
   mockLogin,
 } from "./mockApi";
@@ -96,6 +97,14 @@ export function reviewPTORequest(
       body: JSON.stringify(decision),
     }
   );
+}
+
+export function cancelPTORequest(requestId: number): Promise<void> {
+  if (USE_MOCK_API) return mockCancelPTORequest(requestId);
+
+  return apiRequest<void>(`${BASE_PATH}/pto/requests/${requestId}`, {
+    method: "DELETE",
+  });
 }
 
 export function sendAIMessage(
