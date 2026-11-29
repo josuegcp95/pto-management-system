@@ -92,7 +92,8 @@ uvicorn app.main:app --reload
 
 - Health check: http://localhost:8000/health
 - API docs: http://localhost:8000/docs
-- Run tests: `pytest`
+- Run tests: `pytest` (uses an in-memory SQLite database, no setup needed)
+- Run tests against PostgreSQL, like CI does: `TEST_DATABASE_URL=postgresql://localhost/pto_test pytest`. Use a separate, empty database: the tests drop and recreate all tables.
 - Run migrations: `alembic upgrade head`
 - Generate a new migration: `alembic revision --autogenerate -m "description"`
 
