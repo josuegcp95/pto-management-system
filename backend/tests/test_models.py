@@ -2,22 +2,11 @@
 
 from datetime import date, datetime, timezone
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.database import Base
 from app.models import PTOBalance, PTORequest, User
-
-
-@pytest.fixture()
-def db_session():
-    """In-memory SQLite session with all core tables created."""
-    engine = create_engine("sqlite+pysqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-    with TestingSession() as session:
-        yield session
 
 
 def test_tables_registered_in_metadata():
