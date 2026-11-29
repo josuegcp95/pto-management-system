@@ -5,9 +5,7 @@ import bcrypt
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.orm import Session
 
 from app.auth import (
     create_access_token,
@@ -20,7 +18,7 @@ from app.auth import (
 from pydantic import SecretStr
 
 from app.config import get_settings
-from app.database import Base, get_db
+from app.database import get_db
 from app.errors import register_exception_handlers
 from app.models import User
 
@@ -45,20 +43,6 @@ def configure_test_auth_env(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "jwt_secret", SecretStr(TEST_JWT_SECRET))
     monkeypatch.setattr(bcrypt, "gensalt", _fast_gensalt)
-
-
-@pytest.fixture()
-def db_session():
-    """In-memory SQLite session shared across a single test."""
-    engine = create_engine(
-        "sqlite+pysqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-    with TestingSession() as session:
-        yield session
 
 
 @pytest.fixture()

@@ -2,11 +2,10 @@
 
 import bcrypt
 import pytest
-from sqlalchemy import create_engine, func, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.auth import verify_password
-from app.database import Base
 from app.models import PTOBalance, PTORequest, User
 from app.rule_engine import calculate_hours
 from scripts.seed import DEMO_PASSWORDS, STARTING_TOTAL_HOURS, seed_demo_data
@@ -22,15 +21,6 @@ def fast_bcrypt(monkeypatch):
         "gensalt",
         lambda rounds=4, prefix=b"2b": _ORIG_GENSALT(rounds=4, prefix=prefix),
     )
-
-
-@pytest.fixture()
-def db_session():
-    engine = create_engine("sqlite+pysqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
-    with TestingSession() as session:
-        yield session
 
 
 def test_seed_creates_manager_and_three_assigned_employees_with_unique_passwords(
