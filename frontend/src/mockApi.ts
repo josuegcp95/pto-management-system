@@ -221,6 +221,7 @@ export async function mockSendAIMessage(
     response:
       "This is a demonstration response. The AI assistant is not connected.",
     source: "mock",
+    section: "Not specified",
     requires_human_review: true,
   };
 }

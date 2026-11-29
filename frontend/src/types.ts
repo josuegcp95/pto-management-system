@@ -79,5 +79,6 @@ export interface AIChatRequest {
 export interface AIChatResponse {
   response: string;
   source: string;
+  section: string;
   requires_human_review: boolean;
 }
