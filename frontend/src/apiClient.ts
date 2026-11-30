@@ -27,11 +27,26 @@ export class APIError extends Error {
   }
 }
 
-let authToken: string | null = null;
+
+const AUTH_TOKEN_KEY = "pto_auth_token";
+
+let authToken: string | null =
+  sessionStorage.getItem(AUTH_TOKEN_KEY);
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
+
+  if (token) {
+    sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  }
 }
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 
 export async function apiRequest<T>(
   endpoint: string,
