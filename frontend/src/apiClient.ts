@@ -89,6 +89,12 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    
+    if (response.status === 401 && authToken) {
+      setAuthToken(null);
+      window.dispatchEvent(new Event("auth:expired"));
+    }
+
     let errorData: APIErrorResponse | null = null;
 
     try {
