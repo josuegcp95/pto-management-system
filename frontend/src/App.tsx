@@ -58,6 +58,23 @@ function App() {
     };
   }, []);
 
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      setAuthToken(null);
+      setUser(null);
+      setRestoreError("");
+      setRestoringSession(false);
+    }
+
+    window.addEventListener("auth:expired", handleSessionExpired);
+
+    return () => {
+      window.removeEventListener("auth:expired", handleSessionExpired);
+    };
+  }, []);
+
+  
   function handleLogin(authenticatedUser: User) {
     setRestoreError("");
     setUser(authenticatedUser);
