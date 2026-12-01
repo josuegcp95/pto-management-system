@@ -108,6 +108,10 @@ class PTOBalance(Base):
     total_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
     used_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     pending_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Calendar year this balance belongs to; the annual reset moves it forward.
+    balance_year: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=lambda: date.today().year
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

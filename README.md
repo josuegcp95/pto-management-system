@@ -161,6 +161,17 @@ Load or reset the demo accounts with the seed script. It is safe to run more tha
 - **Carol Employee** has 1 approved request (16h), 1 pending request with a `SHORT_NOTICE` flag (16h), and 1 denied request (24h).
 - **David Employee** has 1 pending request with a `LONG_REQUEST` flag (96h).
 
+## Annual PTO Reset
+
+On January 1, run the reset script to start the new PTO year (policy Sections 2 and 8). Each employee gets 120 hours plus up to 40 unused hours from last year. Anything above 40 expires, and pending requests stay pending.
+
+```bash
+python -m scripts.annual_reset --dry-run   # preview, changes nothing
+python -m scripts.annual_reset             # apply for the current year
+```
+
+Run it from `backend/` locally, or in the `pto-api` **Shell** tab on Render. It is safe to run more than once: balances already on the new year are skipped, and it refuses to start a year that hasn't begun.
+
 ## Development Workflow
 
 1. Branch from `main`: `feature/...`, `fix/...`, `chore/...`, or `docs/...`
