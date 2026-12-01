@@ -118,12 +118,12 @@ export async function mockLogin(
   };
 }
 
-// Replace mockGetPTOBalance() with mutable balance state + getter:
+
 let mockBalance: PTOBalance = {
   employee_id: 215,
   total_hours: 120,
   used_hours: 40,
-  pending_hours: 24, // matches Alex Morgan's pending 24h request (#1042)
+  pending_hours: 24, 
   available_hours: 56,
 };
 

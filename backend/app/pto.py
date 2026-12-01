@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -18,8 +18,7 @@ from app.rule_engine import (
     ExistingRequest,
     evaluate_request,
 )
-# Add response to the fastapi import
-from fastapi import APIRouter, Depends, Query, Response, status
+
 
 router = APIRouter(prefix="/api/v1/pto", tags=["pto"])
 
