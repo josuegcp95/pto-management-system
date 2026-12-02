@@ -225,6 +225,7 @@ def _sync_balance(db: Session, user: User) -> PTOBalance:
         balance.total_hours = STARTING_TOTAL_HOURS
         balance.used_hours = used_hours
         balance.pending_hours = pending_hours
+        balance.balance_year = date.today().year
     db.flush()
     return balance
 
