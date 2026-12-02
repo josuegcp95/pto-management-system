@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  cancelPTORequest,
   getPTOBalance,
   createPTORequest,
   getPTORequests,
@@ -18,6 +19,7 @@ function EmployeeDashboard() {
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -93,6 +95,31 @@ function EmployeeDashboard() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleCancel(requestId: number) {
+    setError("");
+    setSuccess("");
+    setCancellingId(requestId);
+
+    try {
+      await cancelPTORequest(requestId);
+
+      setRequests((previous) =>
+        previous.filter((request) => request.request_id !== requestId)
+      );
+      setSuccess(`PTO request #${requestId} was cancelled.`);
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel PTO request."
+      );
+    } finally {
+      setCancellingId(null);
     }
   }
 
@@ -208,6 +235,20 @@ function EmployeeDashboard() {
                 <strong>Policy notice:</strong> {flag.message}
               </p>
             ))}
+
+            {request.status === "pending" && (
+              <div style={{ marginTop: "10px" }}>
+                <button
+                  type="button"
+                  disabled={cancellingId !== null}
+                  onClick={() => void handleCancel(request.request_id)}
+                >
+                  {cancellingId === request.request_id
+                    ? "Cancelling..."
+                    : "Cancel"}
+                </button>
+              </div>
+            )}
           </article>
         ))
       )}

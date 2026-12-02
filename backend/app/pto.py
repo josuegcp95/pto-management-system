@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -18,6 +18,7 @@ from app.rule_engine import (
     ExistingRequest,
     evaluate_request,
 )
+
 
 router = APIRouter(prefix="/api/v1/pto", tags=["pto"])
 
@@ -296,6 +297,63 @@ def get_request(
 
     return PTORequestResponse.from_model(pto_request)
 
+
+# ---------------------------------------------------------------------------
+# DELETE /api/v1/pto/requests/{request_id}
+# ---------------------------------------------------------------------------
+
+@router.delete(
+    "/requests/{request_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def cancel_request(
+    request_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Cancel the logged-in employee's own pending PTO request."""
+    pto_request = db.scalars(
+        select(PTORequest)
+        .where(PTORequest.request_id == request_id)
+        .with_for_update()
+    ).first()
+    if pto_request is None:
+        raise AppError(
+            "REQUEST_NOT_FOUND",
+            "PTO request not found.",
+            status_code=404,
+        )
+
+    if pto_request.employee_id != current_user.employee_id:
+        raise AppError(
+            "FORBIDDEN",
+            "You can only cancel your own PTO requests.",
+            status_code=403,
+        )
+
+    if pto_request.status != "pending":
+        raise AppError(
+            "ALREADY_DECIDED",
+            "Only pending PTO requests can be cancelled.",
+            status_code=409,
+        )
+
+    balance = db.scalars(
+        select(PTOBalance)
+        .where(PTOBalance.employee_id == current_user.employee_id)
+        .with_for_update()
+    ).first()
+    if balance is None:
+        raise AppError(
+            "BALANCE_NOT_FOUND",
+            "No PTO balance is set up for your account. Please contact Human Resources.",
+            status_code=404,
+        )
+
+    balance.pending_hours = max(0, balance.pending_hours - pto_request.hours)
+    db.delete(pto_request)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 # ---------------------------------------------------------------------------
 # PATCH /api/v1/pto/requests/{request_id}/decision
