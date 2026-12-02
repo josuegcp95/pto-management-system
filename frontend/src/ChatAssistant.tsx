@@ -17,6 +17,7 @@ type ChatMessage = {
   id: number;
   role: "user" | "assistant" | "error";
   text: string;
+  section?: string;
   requiresHumanReview?: boolean;
 };
 
@@ -90,6 +91,7 @@ function ChatAssistant() {
       addMessage({
         role: "assistant",
         text: reply.response,
+        section: reply.section,
         requiresHumanReview: reply.requires_human_review,
       });
     } catch (err) {
@@ -187,6 +189,11 @@ function ChatAssistant() {
               {ROLE_LABELS[message.role]}
             </span>
             {message.text}
+            {message.section && (
+              <p style={{ margin: "8px 0 0", fontSize: "0.85em" }}>
+                <strong>Source:</strong> {message.section}
+              </p>
+            )}
             {message.requiresHumanReview && (
               <p style={{ margin: "8px 0 0", fontWeight: 600 }}>
                 {HUMAN_REVIEW_NOTICE}
