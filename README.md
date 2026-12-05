@@ -4,24 +4,78 @@ CMSC 495 Capstone: AI-Assisted PTO Management System
 
 ## Team
 
-| Name | Role |
-|---|---|
-| Nicolas DiPaolo | Lead Architect |
-| Evan Darby | Interface Designer |
-| Josue Cruz | Integration Lead |
+| Name | Role | Main contributions |
+|---|---|---|
+| Nicolas DiPaolo | Lead Architect | Database schema and migrations, data models, authentication, PTO endpoints, seed script, request cancellation |
+| Evan Darby | Interface Designer | Login page, employee and manager dashboards, frontend API client, session persistence |
+| Josue Cruz | Integration Lead | Rule engine, PTO policy, AI chatbot (backend and UI), CI/CD pipeline, Render deployment, annual PTO reset |
 
 ## Live Deployment
 
 - **App:** https://pto-web.onrender.com
 - **API:** https://pto-api-m5lw.onrender.com ([API docs](https://pto-api-m5lw.onrender.com/docs))
 
-## Alpha Features
+## Features
 
 - **Login with roles:** email/password login with JWT tokens. Employees and managers see different dashboards.
 - **Employee dashboard:** view your PTO balance (available, used, pending) and submit requests with an optional reason. Each request shows its dates, hours, status, policy notices, and the manager's comment.
 - **Rule engine:** invalid requests are rejected (past start date, end before start, no workdays, overlapping requests). Policy concerns are flagged for the manager: short notice (under 7 days), long requests (more than 10 workdays), and requests that exceed the available balance. Weekends and company holidays are not counted.
+- **Cancel requests:** employees can cancel their own pending requests, and the reserved hours return to their balance.
 - **Manager review:** managers see pending requests from their own team and approve or deny them with an optional comment. Approval is blocked if it would exceed the employee's balance.
-- **AI policy chatbot:** any logged-in user can ask questions about the PTO policy. Answers come only from `backend/app/policy/pto_policy.md`. Answers that need a human are marked for confirmation with a manager or HR.
+- **AI policy chatbot:** any logged-in user can ask questions about the PTO policy. Answers come only from `backend/app/policy/pto_policy.md`. Every answer shows the policy section it came from, and answers the policy doesn't cover are marked for confirmation with a manager or HR.
+- **Stays logged in:** refreshing the page keeps you logged in until you log out or your session expires.
+- **Annual reset:** a script starts each new PTO year with 120 hours plus up to 40 carried-over hours (see [Annual PTO Reset](#annual-pto-reset)).
+
+## How to Use
+
+Open https://pto-web.onrender.com and log in with one of the [demo accounts](#demo-accounts).
+
+**Employees** (e.g. `bob@example.com`)
+1. Check your balance at the top of the dashboard: available, used, and pending hours.
+2. Submit a request: pick a start and end date, add an optional reason, and click submit. Weekends and company holidays aren't counted.
+3. Read any policy notices on the request, such as short notice or a long request. Your manager sees them too.
+4. Track your requests and their status. Click **Cancel** on a pending request if your plans change.
+
+**Managers** (`manager@example.com`)
+1. Review pending requests from your team, including dates, hours, reason, and policy notices.
+2. Add an optional comment and click **Approve** or **Deny**. Approval is blocked if the employee doesn't have enough hours.
+
+**PTO Policy Assistant** (everyone)
+- Type a question about the PTO policy, such as "How many hours carry over into next year?", and press Enter.
+- Each answer shows its **Source** section in the policy. If the policy doesn't cover the question, the answer says so and asks you to confirm with your manager or HR.
+- The assistant can't see your balance or requests and can't approve time off.
+
+## Quality and Performance
+
+**Tests and coverage.** 130 backend tests with **95% code coverage**, run on every pull request and every merge to `main` against PostgreSQL 18 in CI (locally they use SQLite by default). Every change is reviewed and approved by a teammate before merging.
+
+```bash
+cd backend
+pytest --cov=app
+```
+
+**Response times.** Measured on the live Render deployment on December 5, 2026 with `python -m scripts.benchmark` (run from `backend/`):
+
+| Endpoint | Requests | Median | Slowest |
+|---|---|---|---|
+| `GET /health` | 20 | 99 ms | 160 ms |
+| `POST /api/v1/auth/login` | 20 | 596 ms | 712 ms |
+| `GET /api/v1/pto/balance` | 20 | 93 ms | 149 ms |
+| `GET /api/v1/pto/requests` | 20 | 100 ms | 202 ms |
+| `POST /api/v1/ai/chat` | 5 | 1042 ms | 1481 ms |
+
+- The AI chatbot answers in about 1 second, well under our 10-second requirement.
+- Login is slower than other endpoints by design: bcrypt password hashing is intentionally slow to resist brute-force attacks.
+
+## CI/CD Pipeline
+
+1. Every push to a pull request runs GitHub Actions: backend tests (with a PostgreSQL 18 service and `alembic upgrade head`) and the frontend lint and build.
+2. `main` is protected: merging requires a pull request, one teammate approval, both checks passing, and resolved review comments.
+3. After a merge, CI runs again on `main`. When it passes, Render deploys the API and frontend automatically, running database migrations before the new API version goes live.
+
+![GitHub Actions runs](docs/images/github-actions.png)
+
+![Render deploy](docs/images/render-deploy.png)
 
 ## Tech Stack
 
